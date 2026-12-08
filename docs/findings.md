@@ -12,6 +12,7 @@ Every finding is reproduced at least twice, checked against the known issues and
 | F5 | In search, `%` and `_` act as wildcards: "file_name" also finds "filexname", "%" finds every task | Possible bug (small) | Candidate; no matching issue found |
 | F6 | Uploading a file over 20 MB is refused correctly, but the message says the limit is "0 bytes" | Bug (small) | Candidate; cause found in the code, no matching issue found |
 | F7 | A change that changes nothing (same priority, same title) gets 304 "Not Modified" with an empty body; the API description lists only 200 | Question | Found in phase 4; ask before calling it a bug |
+| F8 | The help page says the filter option "Include Tasks which don't have a value set" is on by default; the website starts with it off, and the API reference says its default is false | Docs differ from the app | Phase 8, found from an AI-suggested idea (S31); see [ai_suggested_tests.md](ai_suggested_tests.md) |
 | Q1 | API tokens keep working after a password change (sessions end) | Question | The help page does not say; not a bug |
 | A1 | Some text has too little contrast (sidebar links 4.15:1, grey help text 4.39:1, footer 1.33:1) | Accessibility (WCAG AA) | Phase 5, see [accessibility.md](accessibility.md) |
 | A2 | "Create a label." / "Create a team." links look the same as the sentence around them | Accessibility (WCAG A) | Phase 5 |
@@ -94,6 +95,15 @@ Also seen: a token can be created with an expiry date in the past (201); it is r
 Found by the load test (phase 4): one "change task" step picked the priority the task already had.
 Nothing is lost, so this is a question, not a bug. Possible cause: the API library may do this on purpose for unchanged updates; not checked in the code.
 Risk: a script that always reads the answer as JSON fails on a harmless change. Test: `test_tasks.py::test_change_to_the_same_value_answers_200_with_the_task`.
+
+## F8: the filter option for tasks without a value
+
+- **Help page** (vikunja.io/help/filters): "'Include Tasks which don't have a value set' is on by default."
+- **API reference** (vikunja.io/docs/filters): `filter_include_nulls`, "Default: `false`."
+- **What the app does (v2.8.0):** the website's Filters window shows the box unchecked, in Chromium, Firefox and WebKit. Test: `test_s31_filter_option_for_tasks_without_a_value_starts_on` (xfail, strict).
+- **Why it matters:** a user who trusts the help page expects `assignees in sarah` to also list tasks with no assignee, and does not see them.
+- **Related, closed issues:** #1610 and #1781 are about the same option. Neither is about its default.
+- **Next step:** ask which is intended. Most likely the help page is out of date. Not reported (needs the project owner's OK).
 
 ## What passed (phase 2, part 2)
 

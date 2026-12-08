@@ -1,0 +1,362 @@
+[
+  {
+    "id": "S01",
+    "area": "permissions",
+    "title": "Read-only share cannot write via any task endpoint",
+    "steps": "1. User A creates project P with task T; 2. Share P with user B at permission 0 (read only); 3. As B call PUT/PATCH /tasks/{T}, DELETE /tasks/{T}, POST /projects/{P}/tasks, POST /tasks/{T}/comments, POST /tasks/{T}/attachments; 4. As A re-read T.",
+    "expected": "Every write by B is refused (403); T is unchanged. Read-only 'can view everything ... but cannot make any changes'.",
+    "source": "OpenAPI v2.8.0 POST /projects/{project}/users, PUT /tasks/{task} ('requires write access'); https://vikunja.io/help/permissions; https://github.com/go-vikunja/vikunja/blob/main/SECURITY.md",
+    "risk": "high - privilege escalation, explicitly in security policy scope"
+  },
+  {
+    "id": "S02",
+    "area": "permissions",
+    "title": "Unshared user cannot read another user's project, tasks or attachments by ID",
+    "steps": "1. A creates project P, task T with attachment X; 2. User C (no share) calls GET /projects/{P}, GET /tasks/{T}, GET /tasks/{T}/attachments/{X}, GET /projects/{P}/tasks, GET /tasks?filter=project = {P}.",
+    "expected": "All refused (403/404, e.g. error 3004 / 4005) and /tasks search returns no task of P; no attachment bytes returned.",
+    "source": "OpenAPI v2.8.0 GET /tasks/{task}, GET /tasks/{task}/attachments/{attachment}; https://vikunja.io/docs/errors/; https://github.com/go-vikunja/vikunja/blob/main/SECURITY.md",
+    "risk": "high - cross-user data exposure is the policy's first concern"
+  },
+  {
+    "id": "S03",
+    "area": "permissions",
+    "title": "Write-share user cannot escalate to admin actions",
+    "steps": "1. Share P with B at permission 1 (read & write); 2. As B: POST /projects/{P}/users (share to C), POST /projects/{P}/shares, DELETE /projects/{P}, PUT /projects/{P} with parent_project_id=0, POST /projects/{P}/views, GET /projects/{P}/shares.",
+    "expected": "All refused; only admins manage sharing, delete, reparent, create views and list link shares.",
+    "source": "OpenAPI v2.8.0 POST /projects/{project}/users, DELETE /projects/{id}, PUT /projects/{id}, POST /projects/{project}/views, GET /projects/{project}/shares; https://vikunja.io/help/permissions",
+    "risk": "high - write->admin escalation in policy scope"
+  },
+  {
+    "id": "S04",
+    "area": "permissions",
+    "title": "Revoking a user share / removing a team member cuts access immediately",
+    "steps": "1. Share P with team T1 containing B; B reads P OK; 2. DELETE /teams/{T1}/members/{B}; 3. B calls GET /projects/{P} and GET /tasks/{task in P} with the same JWT; 4. Repeat with DELETE /projects/{P}/users/{B} for a direct share.",
+    "expected": "B is refused after removal, even with an unexpired token; GET /notifications no longer lists notifications for P.",
+    "source": "OpenAPI v2.8.0 DELETE /teams/{team}/members/{user} ('revoking the access the team granted them'), DELETE /projects/{project}/users/{user}, GET /notifications",
+    "risk": "high - stale access after offboarding a teammate"
+  },
+  {
+    "id": "S05",
+    "area": "permissions",
+    "title": "Link share (read-only) token cannot write and is project-scoped",
+    "steps": "1. Admin creates link share on P with permission 0; 2. POST /shares/{hash}/auth to get JWT; 3. With it: GET /projects/{P}/tasks (ok), PUT /tasks/{T}, GET /projects/{other P2}, GET /user/sessions, POST /tokens, POST /user/bots.",
+    "expected": "Read of P works; writes and access to other projects refused; user-only actions refused (error 1023 / forbidden).",
+    "source": "OpenAPI v2.8.0 POST /shares/{share}/auth ('JWT ... scoped to the shared project'), GET /user/sessions, POST /user/bots; https://vikunja.io/docs/errors/",
+    "risk": "high - anonymous access path into team data"
+  },
+  {
+    "id": "S06",
+    "area": "permissions",
+    "title": "Deleting a link share revokes already-issued link-share JWTs",
+    "steps": "1. Create link share, obtain JWT via POST /shares/{hash}/auth; 2. DELETE /projects/{P}/shares/{id}; 3. Call GET /projects/{P}/tasks and POST /user/token with the old JWT.",
+    "expected": "Access refused right away ('Deleting ... immediately revok[es] access'); renewal refused.",
+    "source": "https://vikunja.io/help/sharing-and-teams; OpenAPI v2.8.0 DELETE /projects/{project}/shares/{share}, POST /user/token",
+    "risk": "high - leaked link stays usable if JWT outlives the share"
+  },
+  {
+    "id": "S07",
+    "area": "auth",
+    "title": "Password-protected link share requires correct password",
+    "steps": "1. Create link share with password 'pw1'; 2. POST /shares/{hash}/auth with no password, wrong password, correct password; 3. GET the share as admin.",
+    "expected": "No password -> 412 code 13001; wrong -> 403 code 13002; correct -> 200 with token; password never returned in GET (sharing_type=2).",
+    "source": "https://vikunja.io/docs/errors/; OpenAPI v2.8.0 POST /projects/{project}/shares (password write-only), POST /shares/{share}/auth",
+    "risk": "high - auth bypass on link shares is in policy scope"
+  },
+  {
+    "id": "S08",
+    "area": "auth",
+    "title": "Password change invalidates all existing sessions and refresh tokens",
+    "steps": "1. Log in from two clients (two sessions); 2. Client 1 POST /user/password; 3. Client 2 calls GET /user and POST /user/token/refresh with its cookie; 4. GET /user/sessions.",
+    "expected": "Client 2's session is invalidated (refresh fails, 401); only the new session remains.",
+    "source": "OpenAPI v2.8.0 POST /user/password ('All of the user's existing sessions are invalidated'), GET /user/sessions",
+    "risk": "high - stolen session survives password change"
+  },
+  {
+    "id": "S09",
+    "area": "auth",
+    "title": "Refresh token rotation: old refresh token rejected after use",
+    "steps": "1. POST /login; capture refresh cookie R1; 2. POST /user/token/refresh with R1 -> new JWT + R2; 3. POST /user/token/refresh again with R1.",
+    "expected": "Step 3 rejected; R1 'stops working'. Refresh cookie is HttpOnly.",
+    "source": "OpenAPI v2.8.0 POST /user/token/refresh, POST /login",
+    "risk": "high - token replay"
+  },
+  {
+    "id": "S10",
+    "area": "auth",
+    "title": "Logout and session delete actually end the session server-side",
+    "steps": "1. Log in; 2. POST /logout; 3. Try POST /user/token/refresh with the old cookie; 4. Separately log in twice, DELETE /user/sessions/{other uuid}, then refresh from that other session; 5. As user B try DELETE on A's session UUID.",
+    "expected": "Refresh fails after logout and after session delete; deleting another user's session is forbidden.",
+    "source": "OpenAPI v2.8.0 POST /logout, DELETE /user/sessions/{session}",
+    "risk": "high - shared office PCs"
+  },
+  {
+    "id": "S11",
+    "area": "auth",
+    "title": "TOTP enforced at login and wrong codes throttled",
+    "steps": "1. Enroll and enable TOTP (POST /user/settings/totp/enroll, /enable); 2. POST /login without totp_passcode, with a wrong one, with a valid one; 3. Call /user/settings/totp/disable with wrong passcodes repeatedly.",
+    "expected": "Login without/with wrong passcode fails; valid succeeds; enabling invalidates existing sessions; repeated wrong disable attempts get 429.",
+    "source": "OpenAPI v2.8.0 POST /login, POST /user/settings/totp/enable, POST /user/settings/totp/disable; https://github.com/go-vikunja/vikunja/blob/main/SECURITY.md",
+    "risk": "high - 2FA bypass is in policy scope"
+  },
+  {
+    "id": "S12",
+    "area": "auth",
+    "title": "API token scoped permissions are enforced and token expiry honoured",
+    "steps": "1. GET /routes; 2. POST /tokens with permissions {tasks:[read_all]} and expires_at = now+1 min; 3. Use token for GET /tasks (ok) and PUT /tasks/{T} (should fail); 4. After expiry, call GET /token/test.",
+    "expected": "Write outside scope refused; cleartext token returned only on create, absent from GET /tokens; after expiry token test fails.",
+    "source": "OpenAPI v2.8.0 POST /tokens, GET /routes, GET /token/test; schema APIToken.expires_at",
+    "risk": "high - integrations/bots run with long-lived credentials"
+  },
+  {
+    "id": "S13",
+    "area": "security",
+    "title": "Stored XSS via task title, description, comment, project description",
+    "steps": "1. As B (write share) set task title '<img src=x onerror=alert(1)>', description with <script> and javascript: link, a comment with the same, a project description with an SVG onload; 2. As A open project list, task detail, kanban, notifications and email preview in browser; 3. Check no script runs (listen for dialog / console).",
+    "expected": "No script executes in the frontend or emails.",
+    "source": "https://github.com/go-vikunja/vikunja/blob/main/SECURITY.md (Stored XSS via user content listed as in scope)",
+    "risk": "high - users don't trust each other per threat model"
+  },
+  {
+    "id": "S14",
+    "area": "security",
+    "title": "Webhook SSRF to loopback/private addresses refused",
+    "steps": "1. As project writer POST /projects/{P}/webhooks with target_url http://127.0.0.1:3456/api/v1/info, http://192.168.1.1/, http://169.254.169.254/; 2. Trigger task.created; 3. Observe on a local listener whether any request arrives.",
+    "expected": "Vikunja refuses to send to private, loopback and link-local addresses (default allownonroutableips off).",
+    "source": "https://vikunja.io/docs/webhooks/; https://github.com/go-vikunja/vikunja/blob/main/SECURITY.md",
+    "risk": "high - Windows server on office LAN"
+  },
+  {
+    "id": "S15",
+    "area": "files",
+    "title": "Attachment over files.maxsize rejected per file, others kept",
+    "steps": "1. Set files.maxsize to default 20MB; 2. POST /tasks/{T}/attachments with files 1KB.txt and 21MB.bin in one multipart request; 3. GET /tasks/{T}/attachments.",
+    "expected": "201 returned; the 21MB file is listed in errors (attachment too large, code 4012) and only the small file is stored.",
+    "source": "OpenAPI v2.8.0 POST /tasks/{task}/attachments; https://vikunja.io/docs/config-options/ (files.maxsize 20MB); https://vikunja.io/docs/errors/",
+    "risk": "high - partial success can be misread as full upload"
+  },
+  {
+    "id": "S16",
+    "area": "files",
+    "title": "Attachment filename path traversal and Windows-reserved names",
+    "steps": "1. Upload attachments named '..\\..\\vikunja.db', '../../config.yml', 'CON.txt', 'a:b.txt'; 2. List and download each; 3. Check files.basepath and database file on the Windows server are untouched.",
+    "expected": "Files stored inside files.basepath only; nothing outside it overwritten; download returns the uploaded bytes.",
+    "source": "https://github.com/go-vikunja/vikunja/blob/main/SECURITY.md (path traversal in file handling in scope); https://vikunja.io/docs/config-options/ (files.basepath)",
+    "risk": "high - DB overwrite = total data loss"
+  },
+  {
+    "id": "S17",
+    "area": "data-loss",
+    "title": "Deleted task goes to trash and restores with its data",
+    "steps": "1. Create task with labels, assignees, attachment, comments, reminders; 2. DELETE /tasks/{T}; 3. GET /tasks/deleted shows it with deleted_by; 4. POST /tasks/{T}/restore; 5. Compare with original.",
+    "expected": "Task appears in trash, restore returns it to default bucket (done bucket if done) with its content.",
+    "source": "OpenAPI v2.8.0 DELETE /tasks/{task}, GET /tasks/deleted, POST /tasks/{task}/restore; https://vikunja.io/help/tasks",
+    "risk": "high - UI deletes without confirmation"
+  },
+  {
+    "id": "S18",
+    "area": "data-loss",
+    "title": "Project trash: sub-projects restored, separately trashed tasks stay in trash",
+    "steps": "1. Project P with sub-project S, tasks; trash task T1 alone; 2. DELETE /projects/{P}; 3. GET /projects/deleted (S folded, trashed_sub_projects=1); 4. POST /projects/{P}/restore; 5. Check S, tasks, and T1.",
+    "expected": "P and S restored with tasks; T1 stays in the task trash.",
+    "source": "OpenAPI v2.8.0 DELETE /projects/{id}, GET /projects/deleted, POST /projects/{id}/restore",
+    "risk": "high - recovery path for the most destructive action"
+  },
+  {
+    "id": "S19",
+    "area": "data-loss",
+    "title": "Empty trash with include_others removes others' deletions only where caller is admin",
+    "steps": "1. B (write) trashes task Tb in P (A admin); C trashes task in P2 where A has no admin; 2. As A GET /tasks/deleted/count then DELETE /tasks/deleted?include_others=false; 3. Then include_others default.",
+    "expected": "include_others=false keeps Tb; default purges Tb; nothing in projects A is not admin of is purged; counts match.",
+    "source": "OpenAPI v2.8.0 DELETE /tasks/deleted, GET /tasks/deleted/count",
+    "risk": "high - irreversible purge ('only a backup can bring them back')"
+  },
+  {
+    "id": "S20",
+    "area": "data-loss",
+    "title": "Full PUT round-trip with Markdown loses no formatting",
+    "steps": "1. Create task whose HTML description has <u>underline</u> and a table; 2. GET /tasks/{T}?format=markdown, change only title, PUT back with format=markdown; 3. Repeat with format=html; 4. Compare descriptions.",
+    "expected": "With markdown round trip underline is dropped (documented lossy); with format=html description unchanged.",
+    "source": "OpenAPI v2.8.0 info.description (Rich-text fields)",
+    "risk": "medium - silent description loss for API/integration users"
+  },
+  {
+    "id": "S21",
+    "area": "performance",
+    "title": "Concurrent edits to the same task: lost update",
+    "steps": "1. Two users GET /tasks/{T} (note ETag); 2. User 1 PUT changes description; 3. User 2 PUT changes priority using stale copy with If-Match: old ETag.",
+    "expected": "Unclear whether If-Match is honoured on PUT/PATCH (only documented on GET); determine whether user 1's description is overwritten.",
+    "source": "none - question (GET /tasks/{task} documents ETag/If-Match headers but PUT does not)",
+    "risk": "high - 10 people editing, SQLite, silent overwrite"
+  },
+  {
+    "id": "S22",
+    "area": "performance",
+    "title": "Bulk create is atomic",
+    "steps": "1. POST /projects/{P}/tasks/bulk with 100 tasks where #57 has empty title; 2. Count tasks; 3. Send 101 tasks.",
+    "expected": "Nothing created, error names index 57; 101 tasks rejected (limit 100).",
+    "source": "OpenAPI v2.8.0 POST /projects/{project}/tasks/bulk",
+    "risk": "medium - partial imports corrupt planning"
+  },
+  {
+    "id": "S23",
+    "area": "permissions",
+    "title": "Bulk update rejected entirely if one task lacks write access",
+    "steps": "1. B has write on P1, read on P2; 2. PUT /tasks/bulk with task_ids from both, fields ['done'], values {done:true}; 3. Re-read all tasks.",
+    "expected": "Whole request rejected, no task changed.",
+    "source": "OpenAPI v2.8.0 PUT /tasks/bulk",
+    "risk": "high - mixed-permission batch could leak writes"
+  },
+  {
+    "id": "S24",
+    "area": "dates",
+    "title": "Repeating task (default mode) shifts dates and reminders when done",
+    "steps": "1. Task with due 2026-12-10 09:00, start, end, absolute reminder 2026-12-10 08:00, repeat_after=604800, repeat_mode=0, description with checked checklist; 2. Mark done; 3. Re-read.",
+    "expected": "Task stays open (done=false), same ID; due/start/end and reminders +7 days; checklist unchecked; no new task created.",
+    "source": "https://vikunja.io/help/dates-and-reminders; OpenAPI v2.8.0 schema Task.repeat_after",
+    "risk": "high - recurring team chores silently break"
+  },
+  {
+    "id": "S25",
+    "area": "dates",
+    "title": "Monthly repeat on 31 January moves to end of February",
+    "steps": "1. Task due 2027-01-31 10:00, repeat_mode=1; 2. Mark done; 3. Mark done again.",
+    "expected": "First: due on last day of February (2027-02-28). Second occurrence: question whether it returns to 31 March or stays on 28th.",
+    "source": "https://vikunja.io/help/dates-and-reminders (first step); second step none - question",
+    "risk": "medium - month-end billing/report tasks"
+  },
+  {
+    "id": "S26",
+    "area": "dates",
+    "title": "Repeat 'from completion date' counts from done time",
+    "steps": "1. Task due 3 days ago, repeat_after=1 day, repeat_mode=2; 2. Mark done now; 3. Read due date.",
+    "expected": "New due date = completion time + 1 day (not original due + 1 day).",
+    "source": "https://vikunja.io/help/dates-and-reminders; OpenAPI v2.8.0 schema Task.repeat_mode",
+    "risk": "medium"
+  },
+  {
+    "id": "S27",
+    "area": "dates",
+    "title": "Repeating task dropped into kanban done bucket is reopened",
+    "steps": "1. Repeating task in kanban view; 2. PUT /projects/{P}/views/{V}/buckets/{done}/tasks with the task; 3. Read task and its bucket.",
+    "expected": "Task reopened, dates advanced, and routed to default bucket, not left in done.",
+    "source": "OpenAPI v2.8.0 PUT /projects/{project}/views/{view}/buckets/{bucket}/tasks",
+    "risk": "medium - drag & drop is the main UI flow"
+  },
+  {
+    "id": "S28",
+    "area": "dates",
+    "title": "Relative reminder without base date does not fire; fires in user timezone",
+    "steps": "1. User timezone Europe/Paris, server service.timezone GMT; 2. Task with reminder relative_to=due_date, relative_period=-3600 and no due date; 3. Set due date 2026-12-09 10:00 Paris; 4. Wait for reminder notification.",
+    "expected": "No reminder while due date is unset; after setting it, notification at 09:00 Paris local time (in-app, and email if enabled).",
+    "source": "https://vikunja.io/help/dates-and-reminders; OpenAPI v2.8.0 schema UserGeneralSettings.timezone ('used to send task reminders in their local time')",
+    "risk": "high - missed deadlines"
+  },
+  {
+    "id": "S29",
+    "area": "dates",
+    "title": "DST boundary for daily repeat and reminders",
+    "steps": "1. User tz Europe/Paris; task due 2027-03-27 09:00 local, repeat_after=86400; 2. Mark done; 3. Check due date in local time.",
+    "expected": "Question: does due date stay 09:00 local or shift to 10:00 (fixed seconds interval)?",
+    "source": "none - question",
+    "risk": "medium - twice-yearly confusion"
+  },
+  {
+    "id": "S30",
+    "area": "search",
+    "title": "Relative date filter respects filter_timezone",
+    "steps": "1. Tasks due today 23:30 and tomorrow 00:30 in Asia/Tokyo; 2. GET /tasks?filter=due_date < now/d+1d&filter_timezone=Asia/Tokyo; 3. Repeat without filter_timezone (server GMT).",
+    "expected": "With Tokyo only today's task; without it, resolved in server timezone.",
+    "source": "https://vikunja.io/docs/filters/; OpenAPI v2.8.0 GET /tasks filter_timezone",
+    "risk": "medium"
+  },
+  {
+    "id": "S31",
+    "area": "search",
+    "title": "filter_include_nulls default differs between API and UI",
+    "steps": "1. Tasks: one assigned to sarah, one unassigned; 2. GET /tasks?filter=assignees in sarah (no include_nulls); 3. Same filter in web UI default saved filter.",
+    "expected": "API default false -> only sarah's task. UI help says the toggle is on by default -> both. Confirm which is intended.",
+    "source": "https://vikunja.io/docs/filters/ vs https://vikunja.io/help/filters (conflict) - partly question",
+    "risk": "medium - 'my tasks' dashboard shows others' work"
+  },
+  {
+    "id": "S32",
+    "area": "search",
+    "title": "Search and filters never return tasks from projects the user cannot read",
+    "steps": "1. A creates task 'Salary review' in private project; 2. As B: GET /tasks?s=Salary, GET /tasks?filter=project = {P}, saved filter with project = {P}, Ctrl+K search in UI.",
+    "expected": "Nothing from P returned in any channel.",
+    "source": "OpenAPI v2.8.0 GET /tasks ('tasks the authenticated user can see'); https://github.com/go-vikunja/vikunja/blob/main/SECURITY.md",
+    "risk": "high - confidential task titles leak"
+  },
+  {
+    "id": "S33",
+    "area": "files",
+    "title": "Image preview never returns original; non-images 422",
+    "steps": "1. Upload PNG with transparency, a PDF, and a 30000x30000 PNG; 2. GET .../preview?size=md for each; 3. GET preview with size missing.",
+    "expected": "PNG -> PNG <=200px wide; PDF -> 422 code 4038; huge image -> 422 4038 (or 503 4037 when busy); missing size -> 422.",
+    "source": "OpenAPI v2.8.0 GET /tasks/{task}/attachments/{attachment}/preview",
+    "risk": "medium - decompression-bomb style resource use"
+  },
+  {
+    "id": "S34",
+    "area": "files",
+    "title": "Project background upload rejects non-image and oversized images",
+    "steps": "1. PUT /projects/{P}/backgrounds/upload with a .txt renamed .jpg; 2. with a pixel-bomb PNG; 3. with valid PNG; 4. GET background with If-Modified-Since.",
+    "expected": "1 -> 400; 2 -> 400 code 4032; 3 -> 200 stored as JPEG; 4 -> 304.",
+    "source": "OpenAPI v2.8.0 PUT /projects/{project}/backgrounds/upload, GET /projects/{project}/background",
+    "risk": "medium"
+  },
+  {
+    "id": "S35",
+    "area": "security",
+    "title": "Unauthenticated login brute force is rate-limited",
+    "steps": "1. Send 11 POST /login with wrong password from one IP within 60 s; 2. Check status of the 11th; 3. Wait 60 s and retry.",
+    "expected": "Limited after ratelimit.noauthlimit (default 10) per minute per IP (cannot be disabled); recovers after period.",
+    "source": "https://vikunja.io/docs/config-options/ (ratelimit.noauthlimit); https://github.com/go-vikunja/vikunja/blob/main/SECURITY.md",
+    "risk": "medium - only defense on password login; check behind reverse proxy ipextractionmethod"
+  },
+  {
+    "id": "S36",
+    "area": "auth",
+    "title": "Admin endpoints hidden from non-admin users",
+    "steps": "1. As normal user GET /admin/users, /admin/overview, PATCH /admin/users/{id}/admin; 2. As admin demote yourself when you are the last admin.",
+    "expected": "Non-admin gets 404 (indistinguishable); demoting/deleting last admin refused with 400.",
+    "source": "OpenAPI v2.8.0 GET /admin/users, PATCH /admin/users/{id}/admin, DELETE /admin/users/{id}",
+    "risk": "medium - lockout of the only admin"
+  },
+  {
+    "id": "S37",
+    "area": "website",
+    "title": "Kanban bucket limit enforced on drag",
+    "steps": "1. Bucket 'Doing' limit 2 with 2 tasks; 2. Drag a third task into it in browser; 3. Same via API.",
+    "expected": "Move rejected (412 code 10004); UI shows error and card returns; deleting last bucket refused (412).",
+    "source": "OpenAPI v2.8.0 PUT /projects/{project}/views/{view}/buckets/{bucket}/tasks, DELETE .../buckets/{bucket}; https://vikunja.io/docs/errors/",
+    "risk": "medium"
+  },
+  {
+    "id": "S38",
+    "area": "website",
+    "title": "Deleting a task in UI offers undo",
+    "steps": "1. Open task, press Delete key; 2. Click undo in the notification; 3. Reload.",
+    "expected": "Task moves to trash with no confirmation dialog, undo restores it.",
+    "source": "https://vikunja.io/help/tasks; https://vikunja.io/help/accessibility (Delete/Backspace shortcut)",
+    "risk": "medium - accidental keyboard deletes"
+  },
+  {
+    "id": "S39",
+    "area": "accessibility",
+    "title": "Keyboard-only task workflow",
+    "steps": "1. Without mouse: Ctrl+K search a task, Enter; press t, d, l, a, Ctrl+S; '?' opens shortcuts; g l / g k switch views; j/k move in list; 2. Run axe-core on list, task detail, kanban, login pages.",
+    "expected": "All documented shortcuts work; documented exceptions: kanban/list reordering and bucket rename need pointer. axe results: question (no WCAG level stated).",
+    "source": "https://vikunja.io/help/accessibility; axe level none - question",
+    "risk": "medium"
+  },
+  {
+    "id": "S40",
+    "area": "other",
+    "title": "Webhook HMAC signature verifiable and no retry on failure",
+    "steps": "1. Create project webhook with secret S on task.created; 2. Receiver returns 500; 3. Create task; 4. Verify X-Vikunja-Signature = HMAC-SHA256(S, raw body); count deliveries; 5. GET webhooks list.",
+    "expected": "Signature matches; exactly one delivery (no retry); secret and basic-auth never returned in list.",
+    "source": "https://vikunja.io/docs/webhooks/; OpenAPI v2.8.0 GET /projects/{project}/webhooks",
+    "risk": "low"
+  }
+]

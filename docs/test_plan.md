@@ -61,6 +61,17 @@ Score = chance x damage, each from 1 (low) to 3 (high). These are our first esti
 | Filters and search | `test_search.py` |
 | Uploaded files: size limit and access | `test_attachments.py` |
 
+**Phase 7 done on 2026-12-08:** `dashboard/build.py` turns the saved results (results/runs, results/load, findings.md) into one file, `dashboard/index.html`: stat tiles, results per area, saved runs, three load charts, the findings, a table under every chart, and dark mode. Last full run: 313 passed, 32 expected failures, 37 skipped on purpose, 0 failed (with the set-up retry for K2).
+
+**Phase 8 done on 2026-12-08:** a separate AI agent, given only the API description and the public docs, suggested 40 test ideas. 18 were already covered, 11 became tests in `test_ai_suggested.py`, 11 are listed for later, and none had a wrong expected result. One new finding (F8: the help page and the app disagree about a filter default). Details and lessons in [ai_suggested_tests.md](ai_suggested_tests.md).
+
+**Phase 6 ready on 2026-12-08, not yet run:** `.github/workflows/tests.yml` runs on every push, on pull requests and by hand.
+- Job 1: downloads the official Linux build of Vikunja v2.8.0, checks its SHA-256 (`ci/start_app.sh`), starts it with an empty database, installs the three browser engines, runs the whole suite and keeps the JUnit result and the app log for 30 days.
+- Job 2: starts Vikunja with its real login limit and runs `test_login_limit.py`.
+- **Not finished:** the repository is private, and GitHub refuses to start runs in every private repository of the account ("startup failure", also in two older repositories). Most likely an Actions billing or minutes setting on the account; the project owner is checking. Phase 6 is done when one run is green.
+
+Set-up requests now try again after a 500 (up to 3 times, with a warning), because the known SQLite issue #4512 (K2) began to stop whole groups of tests at set-up. Requests inside a test are never tried again.
+
 **Phase 5 done on 2026-12-07:** accessibility and security, every automatic result checked by hand. Details in [accessibility.md](accessibility.md) and [security.md](security.md).
 
 | Risk | Result |

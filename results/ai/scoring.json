@@ -1,0 +1,322 @@
+[
+ {
+  "id": "S01",
+  "area": "permissions",
+  "title": "Read-only share cannot write via any task endpoint",
+  "risk": "high",
+  "result": "covered",
+  "where": "test_permissions.py (read-only actors x every write action)"
+ },
+ {
+  "id": "S02",
+  "area": "permissions",
+  "title": "Unshared user cannot read another user's project, tasks or attachments by ID",
+  "risk": "high",
+  "result": "covered",
+  "where": "test_permissions.py, test_smoke.py, test_attachments.py (attachment through another task)"
+ },
+ {
+  "id": "S03",
+  "area": "permissions",
+  "title": "Write-share user cannot escalate to admin actions",
+  "risk": "high",
+  "result": "covered",
+  "where": "test_permissions.py (write actors x admin actions); moving a project and creating views not checked"
+ },
+ {
+  "id": "S04",
+  "area": "permissions",
+  "title": "Revoking a user share / removing a team member cuts access immediately",
+  "risk": "high",
+  "result": "new, now a test",
+  "where": "test_ai_suggested.py: user share and team membership removed"
+ },
+ {
+  "id": "S05",
+  "area": "permissions",
+  "title": "Link share (read-only) token cannot write and is project-scoped",
+  "risk": "high",
+  "result": "covered",
+  "where": "test_permissions.py (link share actors), test_auth.py (link share cannot see sessions or make tokens)"
+ },
+ {
+  "id": "S06",
+  "area": "permissions",
+  "title": "Deleting a link share revokes already-issued link-share JWTs",
+  "risk": "high",
+  "result": "new, now a test",
+  "where": "test_ai_suggested.py"
+ },
+ {
+  "id": "S07",
+  "area": "auth",
+  "title": "Password-protected link share requires correct password",
+  "risk": "high",
+  "result": "new, now a test",
+  "where": "test_ai_suggested.py (412 without password, 403 wrong password, password never read back)"
+ },
+ {
+  "id": "S08",
+  "area": "auth",
+  "title": "Password change invalidates all existing sessions and refresh tokens",
+  "risk": "high",
+  "result": "covered",
+  "where": "test_auth.py password_change_ends_old_sessions_and_old_password"
+ },
+ {
+  "id": "S09",
+  "area": "auth",
+  "title": "Refresh token rotation: old refresh token rejected after use",
+  "risk": "high",
+  "result": "new, now a test",
+  "where": "test_ai_suggested.py"
+ },
+ {
+  "id": "S10",
+  "area": "auth",
+  "title": "Logout and session delete actually end the session server-side",
+  "risk": "high",
+  "result": "new, now a test",
+  "where": "test_ai_suggested.py"
+ },
+ {
+  "id": "S11",
+  "area": "auth",
+  "title": "TOTP enforced at login and wrong codes throttled",
+  "risk": "high",
+  "result": "new, not automated yet",
+  "where": "two-step login (TOTP): needs a code generator in the tests"
+ },
+ {
+  "id": "S12",
+  "area": "auth",
+  "title": "API token scoped permissions are enforced and token expiry honoured",
+  "risk": "high",
+  "result": "covered",
+  "where": "test_auth.py token tests (scope, shown once, expiry, delete)"
+ },
+ {
+  "id": "S13",
+  "area": "security",
+  "title": "Stored XSS via task title, description, comment, project description",
+  "risk": "high",
+  "result": "covered",
+  "where": "test_security.py stored XSS, 6 pages x 3 engines; e-mails not checked (no mail server)"
+ },
+ {
+  "id": "S14",
+  "area": "security",
+  "title": "Webhook SSRF to loopback/private addresses refused",
+  "risk": "high",
+  "result": "new, not automated yet",
+  "where": "webhooks to internal addresses: worth adding next, high risk"
+ },
+ {
+  "id": "S15",
+  "area": "files",
+  "title": "Attachment over files.maxsize rejected per file, others kept",
+  "risk": "high",
+  "result": "covered",
+  "where": "test_attachments.py (and found F6: the message says '0 bytes')"
+ },
+ {
+  "id": "S16",
+  "area": "files",
+  "title": "Attachment filename path traversal and Windows-reserved names",
+  "risk": "high",
+  "result": "covered",
+  "where": "test_attachments.py folder parts removed; Windows reserved names (CON, NUL) not checked"
+ },
+ {
+  "id": "S17",
+  "area": "data-loss",
+  "title": "Deleted task goes to trash and restores with its data",
+  "risk": "high",
+  "result": "covered",
+  "where": "test_tasks.py, test_web.py trash and restore"
+ },
+ {
+  "id": "S18",
+  "area": "data-loss",
+  "title": "Project trash: sub-projects restored, separately trashed tasks stay in trash",
+  "risk": "high",
+  "result": "covered",
+  "where": "test_tasks.py project restore; sub-projects not checked"
+ },
+ {
+  "id": "S19",
+  "area": "data-loss",
+  "title": "Empty trash with include_others removes others' deletions only where caller is admin",
+  "risk": "high",
+  "result": "new, now a test",
+  "where": "test_ai_suggested.py"
+ },
+ {
+  "id": "S20",
+  "area": "data-loss",
+  "title": "Full PUT round-trip with Markdown loses no formatting",
+  "risk": "medium",
+  "result": "new, not automated yet",
+  "where": "Markdown round trip: low risk for this team"
+ },
+ {
+  "id": "S21",
+  "area": "performance",
+  "title": "Concurrent edits to the same task: lost update",
+  "risk": "high",
+  "result": "covered",
+  "where": "test_web.py two tabs (finding F1) and test_tasks.py parallel writes (F3)"
+ },
+ {
+  "id": "S22",
+  "area": "performance",
+  "title": "Bulk create is atomic",
+  "risk": "medium",
+  "result": "new, now a test",
+  "where": "test_ai_suggested.py (bad item, 101 items)"
+ },
+ {
+  "id": "S23",
+  "area": "permissions",
+  "title": "Bulk update rejected entirely if one task lacks write access",
+  "risk": "high",
+  "result": "new, now a test",
+  "where": "test_ai_suggested.py, with a control request"
+ },
+ {
+  "id": "S24",
+  "area": "dates",
+  "title": "Repeating task (default mode) shifts dates and reminders when done",
+  "risk": "high",
+  "result": "covered",
+  "where": "test_tasks.py repeat tests"
+ },
+ {
+  "id": "S25",
+  "area": "dates",
+  "title": "Monthly repeat on 31 January moves to end of February",
+  "risk": "medium",
+  "result": "covered",
+  "where": "test_tasks.py monthly repeat on 31 January"
+ },
+ {
+  "id": "S26",
+  "area": "dates",
+  "title": "Repeat 'from completion date' counts from done time",
+  "risk": "medium",
+  "result": "covered",
+  "where": "test_tasks.py repeat from completion date"
+ },
+ {
+  "id": "S27",
+  "area": "dates",
+  "title": "Repeating task dropped into kanban done bucket is reopened",
+  "risk": "medium",
+  "result": "new, now a test",
+  "where": "test_ai_suggested.py"
+ },
+ {
+  "id": "S28",
+  "area": "dates",
+  "title": "Relative reminder without base date does not fire; fires in user timezone",
+  "risk": "high",
+  "result": "new, not automated yet",
+  "where": "reminders firing at the right local time: needs waiting for a notification"
+ },
+ {
+  "id": "S29",
+  "area": "dates",
+  "title": "DST boundary for daily repeat and reminders",
+  "risk": "medium",
+  "result": "new, not automated yet",
+  "where": "question in the docs (daylight saving change)"
+ },
+ {
+  "id": "S30",
+  "area": "search",
+  "title": "Relative date filter respects filter_timezone",
+  "risk": "medium",
+  "result": "new, not automated yet",
+  "where": "filter_timezone: worth adding"
+ },
+ {
+  "id": "S31",
+  "area": "search",
+  "title": "filter_include_nulls default differs between API and UI",
+  "risk": "medium",
+  "result": "new, now a test",
+  "where": "test_ai_suggested.py, xfail: finding F8 (help page and app disagree)"
+ },
+ {
+  "id": "S32",
+  "area": "search",
+  "title": "Search and filters never return tasks from projects the user cannot read",
+  "risk": "high",
+  "result": "covered",
+  "where": "test_search.py search_never_shows_another_users_tasks"
+ },
+ {
+  "id": "S33",
+  "area": "files",
+  "title": "Image preview never returns original; non-images 422",
+  "risk": "medium",
+  "result": "new, not automated yet",
+  "where": "image previews"
+ },
+ {
+  "id": "S34",
+  "area": "files",
+  "title": "Project background upload rejects non-image and oversized images",
+  "risk": "medium",
+  "result": "new, not automated yet",
+  "where": "project background upload"
+ },
+ {
+  "id": "S35",
+  "area": "security",
+  "title": "Unauthenticated login brute force is rate-limited",
+  "risk": "medium",
+  "result": "covered",
+  "where": "test_login_limit.py (8 tests with the real limit)"
+ },
+ {
+  "id": "S36",
+  "area": "auth",
+  "title": "Admin endpoints hidden from non-admin users",
+  "risk": "medium",
+  "result": "new, not automated yet",
+  "where": "admin endpoints need a licensed instance (API description); not used by this team"
+ },
+ {
+  "id": "S37",
+  "area": "website",
+  "title": "Kanban bucket limit enforced on drag",
+  "risk": "medium",
+  "result": "new, now a test",
+  "where": "test_ai_suggested.py (API part; the website message is not checked)"
+ },
+ {
+  "id": "S38",
+  "area": "website",
+  "title": "Deleting a task in UI offers undo",
+  "risk": "medium",
+  "result": "new, not automated yet",
+  "where": "undo after delete in the website"
+ },
+ {
+  "id": "S39",
+  "area": "accessibility",
+  "title": "Keyboard-only task workflow",
+  "risk": "medium",
+  "result": "covered",
+  "where": "test_accessibility.py (keyboard login, mark done, board, search, axe WCAG 2.2 AA)"
+ },
+ {
+  "id": "S40",
+  "area": "other",
+  "title": "Webhook HMAC signature verifiable and no retry on failure",
+  "risk": "low",
+  "result": "new, not automated yet",
+  "where": "webhook signature: needs a receiving server"
+ }
+]

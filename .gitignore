@@ -1,0 +1,11 @@
+# Vikunja program and its data (not our work, and the database holds test accounts)
+.app/
+.app-ci/
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+.env
+# Run results that are not kept (CI saves its own as artifacts; load results in results/load are kept)
+results/ci/
+test-results/

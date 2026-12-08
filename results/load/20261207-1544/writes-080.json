@@ -1,0 +1,26 @@
+{
+    "test":  "writes",
+    "date":  "2026-12-07T15:54:14.053Z",
+    "app":  "Vikunja v2.8.0, SQLite, Windows, same PC as k6",
+    "seconds":  30,
+    "requests":  2401,
+    "per_second":  80,
+    "error_share":  0.4377,
+    "server_errors":  1051,
+    "read_ms":  null,
+    "write_ms":  {
+                     "p50":  14.2,
+                     "p95":  41.7,
+                     "p99":  193.3,
+                     "max":  330.9,
+                     "count":  2401
+                 },
+    "thresholds_ok":  {
+                          "errors":  false,
+                          "write_ms":  true
+                      },
+    "target_per_second":  80,
+    "created":  1350,
+    "locked_in_app_log":  1051,
+    "saved_tasks":  1350
+}

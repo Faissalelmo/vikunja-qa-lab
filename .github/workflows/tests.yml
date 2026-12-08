@@ -1,0 +1,65 @@
+# Runs the test suite on every push, on pull requests, and by hand (Actions tab, "Run workflow").
+# Vikunja itself is downloaded from its official release and checked against its SHA-256 (ci/start_app.sh).
+name: tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: API, website, accessibility, security (3 browser engines)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python -m playwright install --with-deps chromium firefox webkit
+      - name: Start Vikunja v2.8.0 (empty database)
+        run: bash ci/start_app.sh
+      - name: Run the tests
+        run: python -m pytest -q -p no:cacheprovider -rfxX --junitxml=results/ci/junit.xml
+      - name: Save results and app log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results
+          path: |
+            results/ci/junit.xml
+            .app-ci/data/*.log
+          retention-days: 30
+
+  login-limit:
+    name: Real login limit (10 per minute)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Start Vikunja v2.8.0 with its default login limit
+        run: bash ci/start_app.sh --real-limits
+      - name: Run the login limit tests
+        run: python -m pytest tests/test_login_limit.py -m login_limit -q -p no:cacheprovider -rfxX --junitxml=results/ci/junit-login-limit.xml
+      - name: Save results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: login-limit-results
+          path: results/ci/junit-login-limit.xml
+          retention-days: 30

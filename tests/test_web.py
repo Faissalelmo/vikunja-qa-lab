@@ -153,6 +153,7 @@ def test_title_with_web_code_is_shown_as_text(page, me):
     log_in(page, me)
     page.goto(URL + f"/tasks/{task['id']}")
     expect(page.get_by_role("heading", name="Title")).to_have_text(title)
+    page.wait_for_load_state("networkidle")  # Firefox on Linux: opening the next page too early stopped it (NS_BINDING_ABORTED)
     page.goto(URL + f"/projects/{project['id']}")
     expect(page.locator(".tasks").get_by_text("<b>bold</b>", exact=False)).to_be_visible()
     assert page.evaluate("window.hacked") is None

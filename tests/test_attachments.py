@@ -4,6 +4,7 @@ Expected results come from the API description (upload: "Requires write access",
 "a file that fails ... is reported in the errors list while the others still succeed"), the help page
 "Permissions", and /info (max_file_size: 20MB on our copy).
 """
+import os
 from pathlib import Path
 
 import pytest
@@ -11,7 +12,8 @@ import pytest
 from tests.vikunja import Api, link_share_user, new_user
 
 MB = 1024 * 1024
-FILES_DIR = Path(__file__).resolve().parent.parent / ".app" / "data" / "files"
+# The app folder: .app on the laptop (start_app.ps1), .app-ci on GitHub Actions (ci/start_app.sh).
+FILES_DIR = Path(__file__).resolve().parent.parent / os.environ.get("VIKUNJA_APP_DIR", ".app") / "data" / "files"
 
 
 def upload(api, task_id, *files):

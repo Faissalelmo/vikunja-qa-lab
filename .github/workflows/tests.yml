@@ -30,6 +30,8 @@ jobs:
       - name: Start Vikunja v2.8.0 (empty database)
         run: bash ci/start_app.sh
       - name: Run the tests
+        env:
+          VIKUNJA_APP_DIR: .app-ci
         run: python -m pytest -q -p no:cacheprovider -rfxX --junitxml=results/ci/junit.xml
       - name: Save results and app log
         if: always()

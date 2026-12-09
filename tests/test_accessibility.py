@@ -6,6 +6,7 @@ looked at by hand (docs/accessibility.md). Known problems are findings A1 to A6.
 axe runs in Chromium only (its rules do not depend on the engine); the keyboard tests run in all three engines.
 """
 import re
+import sys
 
 import httpx
 import pytest
@@ -83,8 +84,9 @@ def test_known_problem_is_fixed(page, world, rule, request):
 
 # ---------- keyboard only (all engines) ----------
 
-# WebKit, like Safari with its default settings, skips links when Tab is pressed: only fields and buttons.
-LINKS_GET_TAB = {"chromium": True, "firefox": True, "webkit": False}
+# WebKit on Windows, like Safari with its default settings, skips links when Tab is pressed: only fields and
+# buttons. WebKit on Linux (GitHub Actions) stops on links too, as seen in the first run there on 2026-12-09.
+LINKS_GET_TAB = {"chromium": True, "firefox": True, "webkit": sys.platform.startswith("linux")}
 
 
 def test_login_with_keyboard_only(page, world, browser_name):
@@ -160,7 +162,9 @@ A6 = "A6: at 320 px the Add button next to 'Add a task' is cut off, so the page 
 @pytest.mark.parametrize("name", ["home", "list", "task"])
 def test_no_sideways_scrolling_at_320_px(page, world, name, browser_name, request):
     """WCAG 1.4.10 (reflow): usable at 320 px wide, like a phone or a 400% zoom."""
-    if name == "list" or (name == "home" and browser_name == "firefox"):  # where A6 was seen on 2026-12-07
+    # Where A6 was seen: on 2026-12-07 on Windows, and on 2026-12-09 on Linux (GitHub Actions), where wider fonts
+    # make the home page 1 px too wide in Chromium too.
+    if name == "list" or (name == "home" and (browser_name == "firefox" or (browser_name == "chromium" and sys.platform.startswith("linux")))):
         request.applymarker(pytest.mark.xfail(strict=True, reason=A6))
     page.set_viewport_size({"width": 320, "height": 640})
     log_in(page, world["me"])
